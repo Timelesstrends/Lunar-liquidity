@@ -1,0 +1,178 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.keys().hasAll([
+        'userId', 'timezone', 'defaultWindowHours', 'swingLookback', 'atrPeriod',
+        'displacementAtrMult', 'fvgMinAtrRatio', 'amdMaxAccumRangePct', 'inSampleRatio', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'timezone', 'defaultWindowHours', 'swingLookback', 'atrPeriod',
+        'displacementAtrMult', 'fvgMinAtrRatio', 'amdMaxAccumRangePct', 'inSampleRatio', 'updatedAt'
+      ]) &&
+      data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+      data.timezone is string && data.timezone in ['Africa/Johannesburg', 'UTC', 'America/New_York', 'Europe/London'] &&
+      data.defaultWindowHours is number && data.defaultWindowHours in [24, 48, 72] &&
+      data.swingLookback is number && data.swingLookback >= 2 && data.swingLookback <= 20 &&
+      data.atrPeriod is number && data.atrPeriod >= 5 && data.atrPeriod <= 50 &&
+      data.displacementAtrMult is number && data.displacementAtrMult >= 0.5 && data.displacementAtrMult <= 5.0 &&
+      data.fvgMinAtrRatio is number && data.fvgMinAtrRatio >= 0.0 && data.fvgMinAtrRatio <= 2.0 &&
+      data.amdMaxAccumRangePct is number && data.amdMaxAccumRangePct >= 0.1 && data.amdMaxAccumRangePct <= 10.0 &&
+      data.inSampleRatio is number && data.inSampleRatio >= 0.5 && data.inSampleRatio <= 0.9 &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidResearchRun(data, userId) {
+      return data.keys().hasAll([
+        'userId', 'title', 'instrument', 'timeframe', 'windowHours', 'phases', 'sampleScope',
+        'dataSourceName', 'algorithmVersion', 'periodStart', 'periodEnd',
+        'observationCount', 'bullishPct', 'bearishPct', 'avgReturnPct', 'sweepFreqPct',
+        'reversalAfterSweepPct', 'continuationAfterDispPct', 'amdCompletionPct',
+        'pValue', 'permutationPValue', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'title', 'instrument', 'timeframe', 'windowHours', 'phases', 'sampleScope',
+        'dataSourceName', 'algorithmVersion', 'periodStart', 'periodEnd',
+        'observationCount', 'bullishPct', 'bearishPct', 'avgReturnPct', 'sweepFreqPct',
+        'reversalAfterSweepPct', 'continuationAfterDispPct', 'amdCompletionPct',
+        'pValue', 'permutationPValue', 'createdAt'
+      ]) &&
+      data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+      data.instrument is string && data.instrument == 'XAUUSD' &&
+      data.timeframe is string && data.timeframe in ['D1', 'H4', 'H1', 'M15'] &&
+      data.windowHours is number && data.windowHours in [24, 48, 72] &&
+      data.phases is list && data.phases.size() >= 1 && data.phases.size() <= 4 &&
+      data.phases[0] is string && data.phases.hasOnly(['New Moon', 'First Quarter', 'Full Moon', 'Last Quarter']) &&
+      data.sampleScope is string && data.sampleScope in ['Full', 'In-Sample', 'Out-of-Sample'] &&
+      data.dataSourceName is string && data.dataSourceName.size() >= 1 && data.dataSourceName.size() <= 120 &&
+      data.algorithmVersion is string && data.algorithmVersion.size() >= 1 && data.algorithmVersion.size() <= 32 &&
+      data.periodStart is string && data.periodStart.size() >= 1 && data.periodStart.size() <= 40 &&
+      data.periodEnd is string && data.periodEnd.size() >= 1 && data.periodEnd.size() <= 40 &&
+      data.observationCount is number && data.observationCount >= 0 && data.observationCount <= 10000 &&
+      data.bullishPct is number && data.bullishPct >= 0 && data.bullishPct <= 100 &&
+      data.bearishPct is number && data.bearishPct >= 0 && data.bearishPct <= 100 &&
+      data.avgReturnPct is number && data.avgReturnPct >= -100 && data.avgReturnPct <= 100 &&
+      data.sweepFreqPct is number && data.sweepFreqPct >= 0 && data.sweepFreqPct <= 100 &&
+      data.reversalAfterSweepPct is number && data.reversalAfterSweepPct >= 0 && data.reversalAfterSweepPct <= 100 &&
+      data.continuationAfterDispPct is number && data.continuationAfterDispPct >= 0 && data.continuationAfterDispPct <= 100 &&
+      data.amdCompletionPct is number && data.amdCompletionPct >= 0 && data.amdCompletionPct <= 100 &&
+      data.pValue is number && data.pValue >= 0 && data.pValue <= 1 &&
+      data.permutationPValue is number && data.permutationPValue >= 0 && data.permutationPValue <= 1 &&
+      data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    function isValidObservation(data, userId) {
+      return data.keys().hasAll([
+        'userId', 'eventKey', 'phaseType', 'eventTimestamp', 'timeframe',
+        'classification', 'note', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'eventKey', 'phaseType', 'eventTimestamp', 'timeframe',
+        'classification', 'note', 'createdAt', 'updatedAt'
+      ]) &&
+      data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+      data.eventKey is string && data.eventKey.size() >= 1 && data.eventKey.size() <= 80 &&
+      data.phaseType is string && data.phaseType in ['New Moon', 'First Quarter', 'Full Moon', 'Last Quarter'] &&
+      data.eventTimestamp is string && data.eventTimestamp.size() >= 1 && data.eventTimestamp.size() <= 40 &&
+      data.timeframe is string && data.timeframe in ['D1', 'H4', 'H1', 'M15'] &&
+      data.classification is string && data.classification in [
+        'Liquidity Sweep Reversal', 'AMD Continuation', 'Range Expansion', 'No Clear Structure'
+      ] &&
+      data.note is string && data.note.size() >= 1 && data.note.size() <= 2000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidDataSourceLog(data, userId) {
+      return data.keys().hasAll([
+        'userId', 'sourceName', 'provider', 'timeframe', 'candleCount',
+        'missingCount', 'duplicateCount', 'startDate', 'endDate', 'status', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'sourceName', 'provider', 'timeframe', 'candleCount',
+        'missingCount', 'duplicateCount', 'startDate', 'endDate', 'status', 'createdAt'
+      ]) &&
+      data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+      data.sourceName is string && data.sourceName.size() >= 1 && data.sourceName.size() <= 120 &&
+      data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 80 &&
+      data.timeframe is string && data.timeframe in ['D1', 'H4', 'H1', 'M15'] &&
+      data.candleCount is number && data.candleCount >= 0 && data.candleCount <= 5000000 &&
+      data.missingCount is number && data.missingCount >= 0 && data.missingCount <= 5000000 &&
+      data.duplicateCount is number && data.duplicateCount >= 0 && data.duplicateCount <= 5000000 &&
+      data.startDate is string && data.startDate.size() >= 1 && data.startDate.size() <= 40 &&
+      data.endDate is string && data.endDate.size() >= 1 && data.endDate.size() <= 40 &&
+      data.status is string && data.status in ['Validated', 'Partial Coverage', 'Failed'] &&
+      data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    match /users/{userId}/preferences/{prefId} {
+      allow get: if isValidId(userId) && isValidId(prefId) && isOwner(userId);
+      allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(userId) && isValidId(prefId) && prefId == 'default' && isVerifiedUser() && isOwner(userId) && isValidPreferences(incoming(), userId);
+      allow update: if isValidId(userId) && isValidId(prefId) && prefId == 'default' && isVerifiedUser() && isOwner(userId) && isValidPreferences(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'timezone', 'defaultWindowHours', 'swingLookback', 'atrPeriod',
+          'displacementAtrMult', 'fvgMinAtrRatio', 'amdMaxAccumRangePct', 'inSampleRatio', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /users/{userId}/researchRuns/{runId} {
+      allow get: if isValidId(userId) && isValidId(runId) && isOwner(userId);
+      allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(userId) && isValidId(runId) && isVerifiedUser() && isOwner(userId) && isValidResearchRun(incoming(), userId);
+      allow update: if false;
+      allow delete: if isValidId(userId) && isValidId(runId) && isVerifiedUser() && isOwner(userId);
+    }
+
+    match /users/{userId}/observations/{obsId} {
+      allow get: if isValidId(userId) && isValidId(obsId) && isOwner(userId);
+      allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(userId) && isValidId(obsId) && isVerifiedUser() && isOwner(userId) && isValidObservation(incoming(), userId) && incoming().createdAt == request.time;
+      allow update: if isValidId(userId) && isValidId(obsId) && isVerifiedUser() && isOwner(userId) && isValidObservation(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['classification', 'note', 'updatedAt']);
+      allow delete: if isValidId(userId) && isValidId(obsId) && isVerifiedUser() && isOwner(userId);
+    }
+
+    match /users/{userId}/dataSourceLogs/{logId} {
+      allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+      allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(userId) && isValidId(logId) && isVerifiedUser() && isOwner(userId) && isValidDataSourceLog(incoming(), userId);
+      allow update: if false;
+      allow delete: if isValidId(userId) && isValidId(logId) && isVerifiedUser() && isOwner(userId);
+    }
+  }
+}

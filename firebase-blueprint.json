@@ -1,0 +1,106 @@
+{
+  "entities": {
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Researcher timezone and ICT/AMD parameter configuration.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "timezone": { "type": "string", "enum": ["Africa/Johannesburg", "UTC", "America/New_York", "Europe/London"] },
+        "defaultWindowHours": { "type": "number" },
+        "swingLookback": { "type": "number" },
+        "atrPeriod": { "type": "number" },
+        "displacementAtrMult": { "type": "number" },
+        "fvgMinAtrRatio": { "type": "number" },
+        "amdMaxAccumRangePct": { "type": "number" },
+        "inSampleRatio": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "timezone", "defaultWindowHours", "swingLookback", "atrPeriod", "displacementAtrMult", "fvgMinAtrRatio", "amdMaxAccumRangePct", "inSampleRatio", "updatedAt"]
+    },
+    "ResearchRun": {
+      "title": "ResearchRun",
+      "description": "Persisted quantitative backtest configuration and statistical summary.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "instrument": { "type": "string", "enum": ["XAUUSD"] },
+        "timeframe": { "type": "string", "enum": ["D1", "H4", "H1", "M15"] },
+        "windowHours": { "type": "number" },
+        "phases": { "type": "array" },
+        "sampleScope": { "type": "string", "enum": ["Full", "In-Sample", "Out-of-Sample"] },
+        "dataSourceName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "algorithmVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "periodStart": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "periodEnd": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "observationCount": { "type": "number" },
+        "bullishPct": { "type": "number" },
+        "bearishPct": { "type": "number" },
+        "avgReturnPct": { "type": "number" },
+        "sweepFreqPct": { "type": "number" },
+        "reversalAfterSweepPct": { "type": "number" },
+        "continuationAfterDispPct": { "type": "number" },
+        "amdCompletionPct": { "type": "number" },
+        "pValue": { "type": "number" },
+        "permutationPValue": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "instrument", "timeframe", "windowHours", "phases", "sampleScope", "dataSourceName", "algorithmVersion", "periodStart", "periodEnd", "observationCount", "bullishPct", "bearishPct", "avgReturnPct", "sweepFreqPct", "reversalAfterSweepPct", "continuationAfterDispPct", "amdCompletionPct", "pValue", "permutationPValue", "createdAt"]
+    },
+    "EventObservation": {
+      "title": "EventObservation",
+      "description": "Researcher qualitative observation linked to a specific lunar event and XAUUSD timestamp.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventKey": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "phaseType": { "type": "string", "enum": ["New Moon", "First Quarter", "Full Moon", "Last Quarter"] },
+        "eventTimestamp": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "timeframe": { "type": "string", "enum": ["D1", "H4", "H1", "M15"] },
+        "classification": { "type": "string", "enum": ["Liquidity Sweep Reversal", "AMD Continuation", "Range Expansion", "No Clear Structure"] },
+        "note": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "eventKey", "phaseType", "eventTimestamp", "timeframe", "classification", "note", "createdAt", "updatedAt"]
+    },
+    "DataSourceLog": {
+      "title": "DataSourceLog",
+      "description": "Audit log of XAUUSD historical data imports and integrity checks.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sourceName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "provider": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "timeframe": { "type": "string", "enum": ["D1", "H4", "H1", "M15"] },
+        "candleCount": { "type": "number" },
+        "missingCount": { "type": "number" },
+        "duplicateCount": { "type": "number" },
+        "startDate": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "endDate": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["Validated", "Partial Coverage", "Failed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sourceName", "provider", "timeframe", "candleCount", "missingCount", "duplicateCount", "startDate", "endDate", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "User timezone and backtest algorithm defaults."
+    },
+    "/users/{userId}/researchRuns/{runId}": {
+      "schema": { "$ref": "#/entities/ResearchRun" },
+      "description": "Saved backtest runs and quantitative results per researcher."
+    },
+    "/users/{userId}/observations/{obsId}": {
+      "schema": { "$ref": "#/entities/EventObservation" },
+      "description": "Researcher annotations on individual historical lunar-market events."
+    },
+    "/users/{userId}/dataSourceLogs/{logId}": {
+      "schema": { "$ref": "#/entities/DataSourceLog" },
+      "description": "Data quality audit logs for fetched or CSV-imported XAUUSD datasets."
+    }
+  }
+}

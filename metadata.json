@@ -1,0 +1,6 @@
+{
+  "name": "Lunar Liquidity",
+  "description": "Quantitative research terminal investigating relationships between lunar phases and XAUUSD Gold market structure using 10-year historical backtesting, ICT liquidity concepts, AMD sequences, and statistical validation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
