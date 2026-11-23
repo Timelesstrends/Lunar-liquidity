@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, CandlestickChart } from 'lucide-react';
+import { LunarOrrery3D } from '../components/LunarOrrery3D.tsx';
 import { MoonPhaseSvg } from '../components/MoonPhaseSvg.tsx';
 import {
   formatCountdown,
@@ -283,12 +284,7 @@ export const LunarCalendarPage: React.FC<LunarCalendarPageProps> = ({
         <div className="xl:col-span-4 bg-[#192535] border border-[#253447] rounded-lg p-6 space-y-5">
           {selectedEvent ? (
             <>
-              <div className="flex items-center gap-4">
-                <MoonPhaseSvg
-                  phaseAngleDeg={selectedEvent.phaseAngleDeg}
-                  size={64}
-                  className="shrink-0"
-                />
+              <div className="flex items-center justify-between gap-3">
                 <div>
                   <div className="text-xs text-[#C6A66A] font-medium">Selected Phase</div>
                   <h3 className="text-lg font-display font-semibold text-[#D9DDE4]">
@@ -298,7 +294,18 @@ export const LunarCalendarPage: React.FC<LunarCalendarPageProps> = ({
                     {formatTimestampInTimezone(selectedEvent.timestamp, timezone)}
                   </div>
                 </div>
+                <MoonPhaseSvg
+                  phaseAngleDeg={selectedEvent.phaseAngleDeg}
+                  size={44}
+                  className="shrink-0"
+                />
               </div>
+
+              <LunarOrrery3D
+                phaseAngleDeg={selectedEvent.phaseAngleDeg}
+                illuminationPct={selectedEvent.illumination}
+                compact
+              />
 
               <div className="border-t border-[#253447] pt-4 space-y-2.5 text-xs">
                 <div className="flex justify-between">

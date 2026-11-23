@@ -1,5 +1,6 @@
 import React from 'react';
 import { Download } from 'lucide-react';
+import { LunarMetrics3D } from '../components/LunarMetrics3D.tsx';
 import { downloadCsvFile } from '../services/apiClient.ts';
 import type { BacktestResult } from '../shared/types.ts';
 
@@ -169,6 +170,9 @@ export const StatisticsPage: React.FC<StatisticsPageProps> = ({ result, loading 
           </div>
         </div>
       </section>
+
+      {/* Interactive 3D Phase Regime Observatory */}
+      <LunarMetrics3D byPhase={result.byPhase} baseline={result.baseline} />
 
       {/* Side-by-Side Confidence Interval Visuals: Return CI & Sweep CI */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-stretch">

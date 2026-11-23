@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, RefreshCw } from 'lucide-react';
+import { LunarOrrery3D } from '../components/LunarOrrery3D.tsx';
 import { MoonPhaseSvg } from '../components/MoonPhaseSvg.tsx';
 import { formatCountdown, formatTimestampInTimezone } from '../engine/astronomy.ts';
 import type {
@@ -52,63 +53,61 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Top Research Summary Banner: Astronomy + Next Event Countdown */}
+      {/* Top Research Summary Banner: 3D Astronomy Orrery + Next Event Countdown */}
       <section className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
-        {/* Current Astronomical Context */}
-        <div className="xl:col-span-7 bg-[#192535] border border-[#253447] rounded-lg p-6 flex flex-col justify-between gap-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-            <div className="flex items-center gap-5">
-              <MoonPhaseSvg
-                phaseAngleDeg={snapshot?.phaseAngleDeg ?? 0}
-                size={96}
-                className="shrink-0"
-              />
-              <div className="space-y-1.5">
-                <div className="text-xs font-medium text-[#C6A66A] tracking-wide">
-                  Current Astronomical Context
-                </div>
-                <h1 className="text-2xl font-display font-semibold text-[#D9DDE4]">
-                  {snapshot ? snapshot.currentPhaseLabel : 'Calculating Ephemeris...'}
-                </h1>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono tabular-nums text-[#8D99AE]">
-                  <span>
-                    Illumination:{' '}
-                    <span className="text-[#D9DDE4]">
-                      {snapshot ? `${snapshot.illuminationPct.toFixed(1)}%` : '--'}
-                    </span>
+        {/* Current Astronomical Context with 3D Lunar Orrery */}
+        <div className="xl:col-span-7 bg-[#192535] border border-[#253447] rounded-lg p-6 flex flex-col justify-between gap-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="text-xs font-medium text-[#C6A66A] tracking-wide">
+                Current Astronomical Context
+              </div>
+              <h1 className="text-2xl font-display font-semibold text-[#D9DDE4]">
+                {snapshot ? snapshot.currentPhaseLabel : 'Calculating Ephemeris...'}
+              </h1>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono tabular-nums text-[#8D99AE]">
+                <span>
+                  Illumination:{' '}
+                  <span className="text-[#D9DDE4]">
+                    {snapshot ? `${snapshot.illuminationPct.toFixed(1)}%` : '--'}
                   </span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    Age:{' '}
-                    <span className="text-[#D9DDE4]">
-                      {snapshot ? `${snapshot.moonAgeDays}d` : '--'}
-                    </span>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  Age:{' '}
+                  <span className="text-[#D9DDE4]">
+                    {snapshot ? `${snapshot.moonAgeDays}d` : '--'}
                   </span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    Elongation:{' '}
-                    <span className="text-[#D9DDE4]">
-                      {snapshot ? `${snapshot.phaseAngleDeg}°` : '--'}
-                    </span>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  Elongation:{' '}
+                  <span className="text-[#D9DDE4]">
+                    {snapshot ? `${snapshot.phaseAngleDeg}°` : '--'}
                   </span>
-                </div>
+                </span>
               </div>
             </div>
 
             {snapshot && (
-              <div className="sm:text-right border-t sm:border-t-0 pt-4 sm:pt-0 border-[#253447]">
+              <div className="sm:text-right border-t sm:border-t-0 pt-3 sm:pt-0 border-[#253447] shrink-0">
                 <div className="text-xs text-[#8D99AE]">
                   Next: <span className="text-[#C6A66A] font-medium">{snapshot.nextEvent.phase}</span>
                 </div>
-                <div className="text-2xl font-mono font-semibold tabular-nums text-[#D9DDE4] mt-1">
+                <div className="text-2xl font-mono font-semibold tabular-nums text-[#D9DDE4] mt-0.5">
                   {formatCountdown(countdownSec)}
                 </div>
-                <div className="text-xs font-mono tabular-nums text-[#8D99AE] mt-1">
+                <div className="text-xs font-mono tabular-nums text-[#8D99AE] mt-0.5">
                   {formatTimestampInTimezone(snapshot.nextEvent.timestamp, timezone)}
                 </div>
               </div>
             )}
           </div>
+
+          <LunarOrrery3D
+            phaseAngleDeg={snapshot?.phaseAngleDeg ?? 0}
+            illuminationPct={snapshot?.illuminationPct ?? 0}
+          />
 
           <div className="pt-4 border-t border-[#253447] flex flex-wrap items-center justify-between gap-3 text-xs text-[#8D99AE]">
             <div>
