@@ -347,3 +347,177 @@ export function createAstrolabeDialTexture(
   tex.anisotropy = Math.max(1, maxAnisotropy);
   return tex;
 }
+
+export function createProceduralEarthTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const width = 512;
+  const height = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+
+  // Deep ocean navy gradient
+  const oceanGrad = ctx.createLinearGradient(0, 0, 0, height);
+  oceanGrad.addColorStop(0, '#cad7e6'); // North polar ice
+  oceanGrad.addColorStop(0.11, '#1a3f6b');
+  oceanGrad.addColorStop(0.5, '#133156');
+  oceanGrad.addColorStop(0.89, '#1a3f6b');
+  oceanGrad.addColorStop(1, '#cad7e6'); // South polar ice
+  ctx.fillStyle = oceanGrad;
+  ctx.fillRect(0, 0, width, height);
+
+  // Stylized recognizable continental landmasses
+  const landmasses: Array<Array<[number, number]>> = [
+    // Americas-inspired western landmass
+    [
+      [92, 48],
+      [148, 52],
+      [162, 86],
+      [134, 114],
+      [158, 146],
+      [142, 206],
+      [122, 214],
+      [112, 162],
+      [96, 112],
+      [82, 74],
+    ],
+    // Europe / Africa-inspired central landmass
+    [
+      [234, 46],
+      [284, 44],
+      [298, 78],
+      [268, 98],
+      [294, 128],
+      [280, 192],
+      [252, 198],
+      [240, 148],
+      [226, 114],
+      [236, 84],
+    ],
+    // Asia / Australia-inspired eastern landmass
+    [
+      [304, 44],
+      [428, 50],
+      [454, 88],
+      [422, 122],
+      [368, 126],
+      [324, 108],
+      [304, 80],
+    ],
+    [
+      [392, 152],
+      [444, 156],
+      [452, 188],
+      [406, 192],
+    ],
+  ];
+
+  ctx.fillStyle = '#335f52';
+  ctx.strokeStyle = '#4c806f';
+  ctx.lineWidth = 2;
+  for (const poly of landmasses) {
+    ctx.beginPath();
+    poly.forEach(([x, y], idx) => {
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Subtle lat/lon graticule lines for observatory clarity
+  ctx.strokeStyle = 'rgba(141, 180, 226, 0.14)';
+  ctx.lineWidth = 1;
+  for (let y = 32; y < height; y += 32) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = Math.max(1, maxAnisotropy);
+  return tex;
+}
+
+export interface SpriteLabelHandle {
+  sprite: THREE.Sprite;
+  texture: THREE.CanvasTexture;
+  material: THREE.SpriteMaterial;
+}
+
+export function createLabelSprite(
+  text: string,
+  options?: {
+    textColor?: string;
+    borderColor?: string;
+    bgColor?: string;
+    fontSize?: number;
+    scaleHeight?: number;
+  }
+): SpriteLabelHandle {
+  const fontSize = options?.fontSize ?? 26;
+  const textColor = options?.textColor ?? '#D9DDE4';
+  const borderColor = options?.borderColor ?? '#344760';
+  const bgColor = options?.bgColor ?? 'rgba(16, 21, 29, 0.9)';
+  const scaleHeight = options?.scaleHeight ?? 0.28;
+
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d')!;
+  const font = `600 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+  ctx.font = font;
+  const metrics = ctx.measureText(text);
+  const padX = 20;
+  const padY = 12;
+  const w = Math.max(64, Math.ceil(metrics.width + padX * 2));
+  const h = Math.ceil(fontSize + padY * 2);
+
+  canvas.width = w;
+  canvas.height = h;
+
+  // Rounded pill-free crisp observatory plate
+  ctx.fillStyle = bgColor;
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 3;
+  const r = 8;
+  ctx.beginPath();
+  ctx.moveTo(r, 1.5);
+  ctx.lineTo(w - r, 1.5);
+  ctx.quadraticCurveTo(w - 1.5, 1.5, w - 1.5, r);
+  ctx.lineTo(w - 1.5, h - r);
+  ctx.quadraticCurveTo(w - 1.5, h - 1.5, w - r, h - 1.5);
+  ctx.lineTo(r, h - 1.5);
+  ctx.quadraticCurveTo(1.5, h - 1.5, 1.5, h - r);
+  ctx.lineTo(1.5, r);
+  ctx.quadraticCurveTo(1.5, 1.5, r, 1.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.font = font;
+  ctx.fillStyle = textColor;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, w / 2, h / 2 + 1);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+
+  const material = new THREE.SpriteMaterial({
+    map: texture,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+
+  const sprite = new THREE.Sprite(material);
+  sprite.renderOrder = 10;
+  sprite.scale.set((w / h) * scaleHeight, scaleHeight, 1);
+
+  return { sprite, texture, material };
+}

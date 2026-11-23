@@ -134,12 +134,12 @@ export const LunarAlertsPopover: React.FC<LunarAlertsPopoverProps> = ({
 
       {open && (
         <div
-          className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-[390px] max-h-[82vh] overflow-y-auto bg-[#192535] border border-[#253447] rounded-lg shadow-2xl z-50 divide-y divide-[#253447]"
+          className="fixed left-3 right-3 top-16 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[390px] max-h-[calc(100vh-5rem)] overflow-y-auto bg-[#192535] border border-[#253447] rounded-lg shadow-2xl z-50 divide-y divide-[#253447]"
           role="dialog"
           aria-label="Lunar phase alert center"
         >
           {/* Header */}
-          <div className="p-4 flex items-center justify-between gap-3">
+          <div className="p-4 flex items-center justify-between gap-2">
             <div>
               <div className="text-sm font-display font-semibold text-[#D9DDE4]">
                 Lunar Phase Alerts
@@ -150,17 +150,27 @@ export const LunarAlertsPopover: React.FC<LunarAlertsPopoverProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => onUpdateConfig({ ...config, enabled: !config.enabled })}
-              className={`px-2.5 py-1 text-[11px] font-semibold rounded border transition-colors ${
-                config.enabled
-                  ? 'bg-[#36B58A]/15 border-[#36B58A]/50 text-[#36B58A]'
-                  : 'bg-[#10151D] border-[#253447] text-[#8D99AE]'
-              }`}
-            >
-              {config.enabled ? 'Monitoring On' : 'Paused'}
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => onUpdateConfig({ ...config, enabled: !config.enabled })}
+                className={`px-2.5 py-1 text-[11px] font-semibold rounded border transition-colors ${
+                  config.enabled
+                    ? 'bg-[#36B58A]/15 border-[#36B58A]/50 text-[#36B58A]'
+                    : 'bg-[#10151D] border-[#253447] text-[#8D99AE]'
+                }`}
+              >
+                {config.enabled ? 'Monitoring On' : 'Paused'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="px-2 py-1 text-[11px] rounded border border-[#253447] bg-[#10151D] text-[#8D99AE] hover:text-[#D9DDE4]"
+                aria-label="Close alerts window"
+              >
+                Close
+              </button>
+            </div>
           </div>
 
           {/* Active & Next Monitored Status */}
@@ -333,8 +343,8 @@ export const LunarAlertsPopover: React.FC<LunarAlertsPopoverProps> = ({
 
           {/* Delivery Channels & Test Trigger */}
           <div className="p-4 space-y-2.5 bg-[#131C29] rounded-b-lg">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={async () => {

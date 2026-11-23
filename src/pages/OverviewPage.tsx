@@ -107,6 +107,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <LunarOrrery3D
             phaseAngleDeg={snapshot?.phaseAngleDeg ?? 0}
             illuminationPct={snapshot?.illuminationPct ?? 0}
+            phaseLabel={snapshot?.currentPhaseLabel}
+            contextMode="live"
           />
 
           <div className="pt-4 border-t border-[#253447] flex flex-wrap items-center justify-between gap-3 text-xs text-[#8D99AE]">

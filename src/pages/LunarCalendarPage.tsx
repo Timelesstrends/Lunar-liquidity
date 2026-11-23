@@ -304,6 +304,8 @@ export const LunarCalendarPage: React.FC<LunarCalendarPageProps> = ({
               <LunarOrrery3D
                 phaseAngleDeg={selectedEvent.phaseAngleDeg}
                 illuminationPct={selectedEvent.illumination}
+                phaseLabel={selectedEvent.phase}
+                contextMode="selected"
                 compact
               />
 
