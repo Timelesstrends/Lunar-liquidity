@@ -30,6 +30,7 @@ import { formatTimestampInTimezone } from '../engine/astronomy.ts';
 export interface ChartLayerToggles {
   lunarMarkers: boolean;
   keyLevels: boolean;
+  swings: boolean;
   sweeps: boolean;
   mss: boolean;
   fvgs: boolean;
@@ -350,7 +351,24 @@ export const GoldChart: React.FC<GoldChartProps> = ({
     }
     priceLinesRef.current = [];
 
-    const markers: SeriesMarker<Time>[] = [];
+    // Deduplicate markers per candle timestamp + side (aboveBar / belowBar) using strict priority:
+    // Lunar (5) > Sweep (4) > MSS (3) > Structural Swing (2) > AMD (1)
+    type MarkerSlot = { priority: number; marker: SeriesMarker<Time> };
+    const aboveByTime = new Map<number, MarkerSlot>();
+    const belowByTime = new Map<number, MarkerSlot>();
+
+    const placeMarker = (
+      timeSec: number,
+      position: 'aboveBar' | 'belowBar',
+      priority: number,
+      marker: SeriesMarker<Time>
+    ) => {
+      const slotMap = position === 'aboveBar' ? aboveByTime : belowByTime;
+      const existing = slotMap.get(timeSec);
+      if (!existing || priority > existing.priority) {
+        slotMap.set(timeSec, { priority, marker });
+      }
+    };
 
     if (layers.lunarMarkers) {
       for (const ev of lunarEvents) {
@@ -364,7 +382,7 @@ export const GoldChart: React.FC<GoldChartProps> = ({
               : ev.phase === 'Full Moon'
                 ? 'FM'
                 : 'LQ';
-        markers.push({
+        placeMarker(snapped, 'aboveBar', 5, {
           time: snapped as UTCTimestamp,
           position: 'aboveBar',
           color: '#C6A66A',
@@ -375,45 +393,64 @@ export const GoldChart: React.FC<GoldChartProps> = ({
     }
 
     if (structure && layers.sweeps) {
-      for (const sw of structure.sweeps.slice(-120)) {
-        markers.push({
+      for (const sw of structure.sweeps.slice(-40)) {
+        const pos = sw.direction === 'bullish_sweep' ? 'belowBar' : 'aboveBar';
+        placeMarker(sw.time, pos, 4, {
           time: sw.time as UTCTimestamp,
-          position: sw.direction === 'bullish_sweep' ? 'belowBar' : 'aboveBar',
+          position: pos,
           color: sw.direction === 'bullish_sweep' ? '#36B58A' : '#D66D72',
           shape: sw.direction === 'bullish_sweep' ? 'arrowUp' : 'arrowDown',
-          text: `SW ${sw.levelSource}`,
+          text: 'SW',
         });
       }
     }
 
     if (structure && layers.mss) {
-      for (const ms of structure.mssEvents.slice(-80)) {
-        if (!ms.hasDisplacement) continue;
-        markers.push({
+      const displacedMss = structure.mssEvents.filter((m) => m.hasDisplacement);
+      for (const ms of displacedMss.slice(-24)) {
+        const pos = ms.direction === 'bullish' ? 'belowBar' : 'aboveBar';
+        placeMarker(ms.time, pos, 3, {
           time: ms.time as UTCTimestamp,
-          position: ms.direction === 'bullish' ? 'belowBar' : 'aboveBar',
+          position: pos,
           color: '#D9DDE4',
           shape: 'square',
-          text: `MSS ${ms.displacementAtrRatio}x`,
+          text: 'MSS',
+        });
+      }
+    }
+
+    if (structure && layers.swings) {
+      for (const sw of structure.swings.slice(-36)) {
+        const isHigh = sw.type === 'high';
+        const pos = isHigh ? 'aboveBar' : 'belowBar';
+        placeMarker(sw.time, pos, 2, {
+          time: sw.time as UTCTimestamp,
+          position: pos,
+          color: isHigh ? '#E2B86B' : '#7BA4CC',
+          shape: isHigh ? 'arrowDown' : 'arrowUp',
+          text: isHigh ? 'H' : 'L',
         });
       }
     }
 
     if (structure && layers.amd) {
-      for (const amd of structure.amdSequences.slice(-40)) {
+      for (const amd of structure.amdSequences.slice(-14)) {
         const snapped = snapTimeToClosestCandle(amd.startTime, candles);
         if (snapped === null) continue;
-        markers.push({
+        placeMarker(snapped, 'belowBar', 1, {
           time: snapped as UTCTimestamp,
           position: 'belowBar',
           color: amd.distributionCompleted ? '#C6A66A' : '#8D99AE',
           shape: 'circle',
-          text: amd.distributionCompleted ? 'AMD+' : 'AMD',
+          text: 'AMD',
         });
       }
     }
 
-    markers.sort((a, b) => Number(a.time) - Number(b.time));
+    const markers: SeriesMarker<Time>[] = [
+      ...Array.from(aboveByTime.values()).map((s) => s.marker),
+      ...Array.from(belowByTime.values()).map((s) => s.marker),
+    ].sort((a, b) => Number(a.time) - Number(b.time));
     markersPlugin.setMarkers(markers);
 
     // Event-anchored PDH/PDL/PWH/PWL lines
@@ -572,11 +609,18 @@ export const GoldChart: React.FC<GoldChartProps> = ({
             <span className="text-[#8D99AE]">No candles loaded</span>
           )}
         </div>
-        <div className="text-[11px] text-[#8D99AE]">
-          Markers: <span className="text-[#C6A66A]">NM/FQ/FM/LQ Lunar</span> ·{' '}
-          <span className="text-[#36B58A]">SW Sweep</span> ·{' '}
-          <span className="text-[#D9DDE4]">MSS Displacement</span> ·{' '}
-          <span>Shaded FVG</span>
+        <div className="text-[11px] text-[#8D99AE] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="text-[#C6A66A]">NM/FQ/FM/LQ Lunar</span>
+          <span>·</span>
+          <span>
+            <span className="text-[#E2B86B]">H</span>/<span className="text-[#7BA4CC]">L</span> Swings
+          </span>
+          <span>·</span>
+          <span className="text-[#36B58A]">SW Sweep</span>
+          <span>·</span>
+          <span className="text-[#D9DDE4]">MSS</span>
+          <span>·</span>
+          <span>FVG</span>
         </div>
       </div>
 

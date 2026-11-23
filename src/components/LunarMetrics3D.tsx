@@ -23,16 +23,69 @@ interface PhaseStageDef {
   phase: LunarPhaseName;
   short: string;
   label: string;
+  tagLabel: string;
+  activeBanner: string;
   angleDeg: number;
   x: number;
   z: number;
+  accentHex: number;
+  accentCss: string;
+  glowBgCss: string;
 }
 
 const PHASE_STAGES: PhaseStageDef[] = [
-  { phase: 'New Moon', short: 'NM', label: 'NEW MOON', angleDeg: 0, x: -2.25, z: 0.25 },
-  { phase: 'First Quarter', short: 'FQ', label: '1ST QTR', angleDeg: 90, x: -0.75, z: -0.05 },
-  { phase: 'Full Moon', short: 'FM', label: 'FULL MOON', angleDeg: 180, x: 0.75, z: -0.05 },
-  { phase: 'Last Quarter', short: 'LQ', label: 'LAST QTR', angleDeg: 270, x: 2.25, z: 0.25 },
+  {
+    phase: 'New Moon',
+    short: 'NM',
+    label: 'New Moon',
+    tagLabel: 'NEW MOON · 0°',
+    activeBanner: 'NEW MOON · 0° ACTIVE',
+    angleDeg: 0,
+    x: -2.25,
+    z: 0.25,
+    accentHex: 0x8b9cf4,
+    accentCss: '#8B9CF4',
+    glowBgCss: 'rgba(139, 156, 244, 0.16)',
+  },
+  {
+    phase: 'First Quarter',
+    short: 'FQ',
+    label: '1st Qtr',
+    tagLabel: '1ST QTR · 90°',
+    activeBanner: '1ST QUARTER · 90° ACTIVE',
+    angleDeg: 90,
+    x: -0.75,
+    z: -0.05,
+    accentHex: 0x4fc3f7,
+    accentCss: '#4FC3F7',
+    glowBgCss: 'rgba(79, 195, 247, 0.16)',
+  },
+  {
+    phase: 'Full Moon',
+    short: 'FM',
+    label: 'Full Moon',
+    tagLabel: 'FULL MOON · 180°',
+    activeBanner: 'FULL MOON · 180° ACTIVE',
+    angleDeg: 180,
+    x: 0.75,
+    z: -0.05,
+    accentHex: 0xe5b95c,
+    accentCss: '#E5B95C',
+    glowBgCss: 'rgba(229, 185, 92, 0.16)',
+  },
+  {
+    phase: 'Last Quarter',
+    short: 'LQ',
+    label: 'Last Qtr',
+    tagLabel: 'LAST QTR · 270°',
+    activeBanner: 'LAST QUARTER · 270° ACTIVE',
+    angleDeg: 270,
+    x: 2.25,
+    z: 0.25,
+    accentHex: 0xe88c5d,
+    accentCss: '#E88C5D',
+    glowBgCss: 'rgba(232, 140, 93, 0.16)',
+  },
 ];
 
 const _goalPos = new THREE.Vector3();
@@ -44,13 +97,65 @@ function getMetricsCameraPose(preset: TelemetryViewPreset): {
 } {
   switch (preset) {
     case 'top':
-      return { pos: [0, 7.2, 1.3], target: [0, 0.5, 0.1] };
+      return { pos: [0, 7.4, 1.35], target: [0, 0.55, 0.1] };
     case 'front':
-      return { pos: [0, 1.85, 6.2], target: [0, 1.05, 0.1] };
+      return { pos: [0, 1.95, 6.45], target: [0, 1.15, 0.1] };
     case 'compare':
     default:
-      return { pos: [0.9, 3.05, 5.75], target: [0, 1.0, 0.1] };
+      return { pos: [0.85, 3.15, 6.05], target: [0, 1.12, 0.1] };
   }
+}
+
+function createPhaseMoonTexture(phase: LunarPhaseName, accentCss: string): THREE.CanvasTexture {
+  const width = 128;
+  const height = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+
+  // Base unlit regolith shadow
+  ctx.fillStyle = '#202938';
+  ctx.fillRect(0, 0, width, height);
+
+  if (phase === 'New Moon') {
+    // Dark disc with subtle indigo eclipse rim along meridian
+    const grad = ctx.createLinearGradient(0, 0, width, 0);
+    grad.addColorStop(0, 'rgba(139, 156, 244, 0.55)');
+    grad.addColorStop(0.18, 'rgba(32, 41, 56, 0)');
+    grad.addColorStop(0.82, 'rgba(32, 41, 56, 0)');
+    grad.addColorStop(1, 'rgba(139, 156, 244, 0.55)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+  } else if (phase === 'Full Moon') {
+    ctx.fillStyle = '#efe2c4';
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = 'rgba(145, 132, 108, 0.28)';
+    ctx.beginPath();
+    ctx.arc(46, 26, 11, 0, Math.PI * 2);
+    ctx.arc(82, 36, 9, 0, Math.PI * 2);
+    ctx.arc(64, 44, 7, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (phase === 'First Quarter') {
+    // Right half illuminated for camera facing +Z
+    ctx.fillStyle = '#d7ecfa';
+    ctx.fillRect(width * 0.25, 0, width * 0.5, height);
+    ctx.fillStyle = accentCss;
+    ctx.fillRect(width * 0.25, 0, 3, height);
+  } else {
+    // Last Quarter: opposite half illuminated
+    ctx.fillStyle = '#f5dec9';
+    ctx.fillRect(0, 0, width * 0.25, height);
+    ctx.fillRect(width * 0.75, 0, width * 0.25, height);
+    ctx.fillStyle = accentCss;
+    ctx.fillRect(width * 0.75 - 3, 0, 3, height);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
 }
 
 export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baseline }) => {
@@ -58,12 +163,14 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
 
   const [preset, setPreset] = useState<TelemetryViewPreset>('compare');
   const [activePhase, setActivePhase] = useState<LunarPhaseName>('Full Moon');
+  const [contextLost, setContextLost] = useState<boolean>(false);
 
   const metricsRef = useRef<{ byPhase: PhaseMetricsSummary[]; baseline: BaselineSummary }>({
     byPhase,
     baseline,
   });
   const activePhaseRef = useRef<LunarPhaseName>(activePhase);
+  const hoveredPhaseRef = useRef<LunarPhaseName | null>(null);
   const camTransRef = useRef<{
     active: boolean;
     pos: THREE.Vector3;
@@ -94,8 +201,8 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
     setActivePhase(phase);
     const stage = PHASE_STAGES.find((s) => s.phase === phase);
     if (stage) {
-      camTransRef.current.pos.set(stage.x * 0.65, 2.75, 5.15);
-      camTransRef.current.target.set(stage.x * 0.45, 1.0, stage.z);
+      camTransRef.current.pos.set(stage.x * 0.68, 2.85, 5.45);
+      camTransRef.current.target.set(stage.x * 0.55, 1.15, stage.z);
       camTransRef.current.active = true;
     }
   };
@@ -105,10 +212,27 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
     if (!container) return;
 
     const isSoftwareGl = detectSoftwareGl();
-    const renderer = createStudioRenderer(container, isSoftwareGl);
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = createStudioRenderer(container, isSoftwareGl);
+    } catch {
+      setContextLost(true);
+      return;
+    }
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      setContextLost(true);
+    };
+    const onContextRestored = () => {
+      setContextLost(false);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
+
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x10151d);
-    scene.fog = new THREE.FogExp2(0x10151d, 0.025);
+    scene.fog = new THREE.FogExp2(0x10151d, 0.022);
 
     const envTexture = createStudioEnvironment(renderer);
     scene.environment = envTexture;
@@ -135,11 +259,11 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
     };
     controls.addEventListener('start', onControlStart);
 
-    // Studio lighting rig
-    const hemiLight = new THREE.HemisphereLight(0x7ca2cc, 0x0d1219, 0.55);
+    // Three-point studio lighting rig
+    const hemiLight = new THREE.HemisphereLight(0x7ca2cc, 0x0d1219, 0.58);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff1d6, 2.1);
+    const keyLight = new THREE.DirectionalLight(0xfff1d6, 2.05);
     keyLight.position.set(3.5, 8, 6);
     keyLight.castShadow = !isSoftwareGl;
     keyLight.shadow.mapSize.width = 1024;
@@ -177,7 +301,7 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
     const contactTex = regTex(createRadialContactShadowTexture());
 
     // Grounded Contact Shadow
-    const shadowGeo = regGeo(new THREE.PlaneGeometry(9.0, 5.4));
+    const shadowGeo = regGeo(new THREE.PlaneGeometry(9.2, 5.6));
     const shadowMat = regMat(
       new THREE.MeshBasicMaterial({
         map: contactTex,
@@ -191,8 +315,8 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
     shadowPlane.position.y = 0.003;
     scene.add(shadowPlane);
 
-    // Wide Architectural Observatory Platform (4 side-by-side bays, zero occlusion)
-    const stageDeckGeo = regGeo(new THREE.BoxGeometry(6.3, 0.18, 2.5));
+    // Wide Architectural Observatory Platform
+    const stageDeckGeo = regGeo(new THREE.BoxGeometry(6.4, 0.18, 2.55));
     const stageDeckMat = regMat(
       new THREE.MeshStandardMaterial({
         color: 0x161f2b,
@@ -205,17 +329,17 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
     stageDeck.receiveShadow = true;
     scene.add(stageDeck);
 
-    // Subtle brass border trim along platform top
-    const trimGeo = regGeo(new THREE.BoxGeometry(6.34, 0.03, 2.54));
-    const goldMat = regMat(
+    // Subtle metallic border trim along platform base
+    const trimGeo = regGeo(new THREE.BoxGeometry(6.44, 0.03, 2.59));
+    const trimMat = regMat(
       new THREE.MeshPhysicalMaterial({
-        color: 0xc6a66a,
-        metalness: 0.88,
-        roughness: 0.24,
-        clearcoat: 0.35,
+        color: 0x4c5d75,
+        metalness: 0.85,
+        roughness: 0.28,
+        clearcoat: 0.3,
       })
     );
-    const trimMesh = new THREE.Mesh(trimGeo, goldMat);
+    const trimMesh = new THREE.Mesh(trimGeo, trimMat);
     trimMesh.position.set(0, 0.025, 0.1);
     scene.add(trimMesh);
 
@@ -229,7 +353,7 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
       new THREE.MeshBasicMaterial({
         color: 0xd9dde4,
         transparent: true,
-        opacity: 0.75,
+        opacity: 0.72,
       })
     );
     const baseRail = new THREE.Mesh(baseRailGeo, baseRailMat);
@@ -247,24 +371,7 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
     baselineTag.sprite.position.set(0, 0.18, 0);
     baselineGroup.add(baselineTag.sprite);
 
-    const socketMat = regMat(
-      new THREE.MeshStandardMaterial({
-        color: 0x1e2b3d,
-        metalness: 0.65,
-        roughness: 0.42,
-      })
-    );
-    const activeSocketMat = regMat(
-      new THREE.MeshStandardMaterial({
-        color: 0x2a3c54,
-        emissive: 0xc6a66a,
-        emissiveIntensity: 0.22,
-        metalness: 0.72,
-        roughness: 0.28,
-      })
-    );
-
-    // Unit cylinder scaled dynamically on Y from bottom pivot
+    // Shared geometries scaled per pedestal
     const colGeo = regGeo(new THREE.CylinderGeometry(0.14, 0.16, 1, 24));
     colGeo.translate(0, 0.5, 0);
 
@@ -272,15 +379,23 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
     spireGeo.translate(0, 0.5, 0);
 
     const socketGeo = regGeo(new THREE.CylinderGeometry(0.58, 0.64, 0.1, 32));
-    const haloGeo = regGeo(new THREE.TorusGeometry(0.61, 0.025, 12, 48));
-    const miniMoonGeo = regGeo(new THREE.SphereGeometry(0.14, 24, 18));
-    const hitGeo = regGeo(new THREE.BoxGeometry(1.35, 2.7, 1.5));
+    const trackRingGeo = regGeo(new THREE.TorusGeometry(0.62, 0.016, 10, 48));
+    const haloGeo = regGeo(new THREE.TorusGeometry(0.66, 0.028, 12, 48));
+    const collarGeo = regGeo(new THREE.TorusGeometry(0.55, 0.018, 10, 48));
+    const miniMoonGeo = regGeo(new THREE.SphereGeometry(0.145, 24, 18));
+    const hitGeo = regGeo(new THREE.BoxGeometry(1.38, 2.8, 1.6));
 
     interface PedestalNodes {
+      stage: PhaseStageDef;
       phase: LunarPhaseName;
       group: THREE.Group;
-      socketMesh: THREE.Mesh;
+      socketMat: THREE.MeshStandardMaterial;
+      trackRingMat: THREE.MeshBasicMaterial;
       haloMesh: THREE.Mesh;
+      collarMesh: THREE.Mesh;
+      idleLabelSprite: THREE.Sprite;
+      activeLabelSprite: THREE.Sprite;
+      calloutSprite: THREE.Sprite;
       bullMesh: THREE.Mesh;
       bearMesh: THREE.Mesh;
       sweepMesh: THREE.Mesh;
@@ -300,25 +415,59 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
       group.position.set(stage.x, 0.18, stage.z);
       scene.add(group);
 
+      const socketMat = regMat(
+        new THREE.MeshStandardMaterial({
+          color: 0x1e2b3d,
+          emissive: stage.accentHex,
+          emissiveIntensity: stage.phase === activePhaseRef.current ? 0.3 : 0.02,
+          metalness: 0.68,
+          roughness: 0.34,
+        })
+      );
       const socketMesh = new THREE.Mesh(socketGeo, socketMat);
       socketMesh.position.y = 0.05;
       socketMesh.receiveShadow = true;
       socketMesh.castShadow = true;
       group.add(socketMesh);
 
-      // Selection Halo Ring (ONLY visible on the currently selected phase!)
+      // Permanent color-keyed base track ring for each moon phase
+      const trackRingMat = regMat(
+        new THREE.MeshBasicMaterial({
+          color: stage.accentHex,
+          transparent: true,
+          opacity: 0.34,
+        })
+      );
+      const trackRingMesh = new THREE.Mesh(trackRingGeo, trackRingMat);
+      trackRingMesh.rotation.x = Math.PI / 2;
+      trackRingMesh.position.y = 0.098;
+      group.add(trackRingMesh);
+
+      // Active Outer Selection Halo Ring in this phase's distinct color
       const haloMat = regMat(
         new THREE.MeshBasicMaterial({
-          color: 0xe7c98b,
+          color: stage.accentHex,
         })
       );
       const haloMesh = new THREE.Mesh(haloGeo, haloMat);
       haloMesh.rotation.x = Math.PI / 2;
-      haloMesh.position.y = 0.11;
+      haloMesh.position.y = 0.12;
       haloMesh.visible = stage.phase === activePhaseRef.current;
       group.add(haloMesh);
 
-      // Per-pedestal materials so selected phase glows brightly while others stay subtle
+      // Inner illuminated collar on top rim of socket when selected
+      const collarMat = regMat(
+        new THREE.MeshBasicMaterial({
+          color: stage.accentHex,
+        })
+      );
+      const collarMesh = new THREE.Mesh(collarGeo, collarMat);
+      collarMesh.rotation.x = Math.PI / 2;
+      collarMesh.position.y = 0.108;
+      collarMesh.visible = stage.phase === activePhaseRef.current;
+      group.add(collarMesh);
+
+      // Per-pedestal bar materials
       const bullMat = regMat(
         new THREE.MeshStandardMaterial({
           color: 0x36b58a,
@@ -357,37 +506,62 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
       sweepMesh.castShadow = true;
       group.add(sweepMesh);
 
-      // Miniature phase indicator moon sitting cleanly at front-right apron of pedestal
-      const phaseTint =
-        stage.phase === 'Full Moon'
-          ? 0xf0e4c8
-          : stage.phase === 'New Moon'
-            ? 0x263142
-            : 0x9aa9be;
+      // Phase-accurate miniature textured moon at front-right apron of pedestal
+      const moonTex = regTex(createPhaseMoonTexture(stage.phase, stage.accentCss));
       const miniMoonMat = regMat(
         new THREE.MeshStandardMaterial({
-          color: phaseTint,
-          roughness: 0.7,
-          metalness: 0.1,
+          map: moonTex,
+          roughness: 0.68,
+          metalness: 0.08,
+          emissive: stage.accentHex,
+          emissiveIntensity: stage.phase === 'New Moon' ? 0.12 : 0.16,
         })
       );
       const miniMoon = new THREE.Mesh(miniMoonGeo, miniMoonMat);
-      miniMoon.position.set(0.42, 0.24, 0.42);
+      miniMoon.position.set(0.42, 0.245, 0.42);
       group.add(miniMoon);
 
-      // Upright front label clearly beneath pedestal edge (zero overlap with bars or HTML HUD)
-      const labelHandle = createLabelSprite(stage.label, {
-        textColor: '#D9DDE4',
+      // Idle front nameplate (subdued) vs Active front nameplate (phase-colored highlight)
+      const idleLabelHandle = createLabelSprite(stage.tagLabel, {
+        textColor: '#A9B6C9',
         borderColor: '#344760',
-        fontSize: 22,
-        scaleHeight: 0.22,
+        bgColor: 'rgba(16, 21, 29, 0.9)',
+        fontSize: 20,
+        scaleHeight: 0.21,
       });
-      textures.push(labelHandle.texture);
-      materials.push(labelHandle.material);
-      labelHandle.sprite.position.set(0, 0.15, 0.88);
-      group.add(labelHandle.sprite);
+      textures.push(idleLabelHandle.texture);
+      materials.push(idleLabelHandle.material);
+      idleLabelHandle.sprite.position.set(0, 0.15, 0.88);
+      group.add(idleLabelHandle.sprite);
 
-      // Click proxy covering the whole pedestal bay
+      const activeLabelHandle = createLabelSprite(stage.tagLabel, {
+        textColor: stage.accentCss,
+        borderColor: stage.accentCss,
+        bgColor: 'rgba(13, 19, 28, 0.96)',
+        fontSize: 22,
+        scaleHeight: 0.24,
+      });
+      textures.push(activeLabelHandle.texture);
+      materials.push(activeLabelHandle.material);
+      activeLabelHandle.sprite.position.set(0, 0.16, 0.9);
+      activeLabelHandle.sprite.visible = stage.phase === activePhaseRef.current;
+      group.add(activeLabelHandle.sprite);
+
+      // Elevated active callout banner above the selected pedestal's columns
+      const calloutHandle = createLabelSprite(stage.activeBanner, {
+        textColor: stage.accentCss,
+        borderColor: stage.accentCss,
+        bgColor: 'rgba(13, 19, 28, 0.95)',
+        fontSize: 22,
+        scaleHeight: 0.23,
+      });
+      textures.push(calloutHandle.texture);
+      materials.push(calloutHandle.material);
+      calloutHandle.sprite.position.set(0, 2.48, 0.05);
+      calloutHandle.sprite.visible = stage.phase === activePhaseRef.current;
+      group.add(calloutHandle.sprite);
+
+      // Click/hover proxy covering the whole pedestal bay
       const hitProxy = new THREE.Mesh(hitGeo, hitMat);
       hitProxy.position.set(0, 1.35, 0);
       hitProxy.layers.enable(1);
@@ -396,10 +570,16 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
       group.add(hitProxy);
 
       return {
+        stage,
         phase: stage.phase,
         group,
-        socketMesh,
+        socketMat,
+        trackRingMat,
         haloMesh,
+        collarMesh,
+        idleLabelSprite: idleLabelHandle.sprite,
+        activeLabelSprite: activeLabelHandle.sprite,
+        calloutSprite: calloutHandle.sprite,
         bullMesh,
         bearMesh,
         sweepMesh,
@@ -421,26 +601,49 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
     const pointerNdc = new THREE.Vector2();
     let downX = 0;
     let downY = 0;
+    let lastMoveCheck = 0;
+
+    const pickPhaseAt = (clientX: number, clientY: number): LunarPhaseName | null => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(hitTargets, false);
+      if (hits.length > 0) {
+        return (hits[0].object.userData.phase as LunarPhaseName | undefined) ?? null;
+      }
+      return null;
+    };
 
     const onDown = (e: PointerEvent) => {
       downX = e.clientX;
       downY = e.clientY;
     };
 
+    const onMove = (e: PointerEvent) => {
+      const now = performance.now();
+      if (now - lastMoveCheck < 45) return;
+      lastMoveCheck = now;
+      const hitPhase = pickPhaseAt(e.clientX, e.clientY);
+      hoveredPhaseRef.current = hitPhase;
+      renderer.domElement.style.cursor = hitPhase ? 'pointer' : 'grab';
+    };
+
+    const onLeave = () => {
+      hoveredPhaseRef.current = null;
+      renderer.domElement.style.cursor = 'grab';
+    };
+
     const onUp = (e: PointerEvent) => {
       if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(pointerNdc, camera);
-      const hits = raycaster.intersectObjects(hitTargets, false);
-      if (hits.length > 0) {
-        const ph = hits[0].object.userData.phase as LunarPhaseName | undefined;
-        if (ph) focusPhase(ph);
-      }
+      const hitPhase = pickPhaseAt(e.clientX, e.clientY);
+      if (hitPhase) focusPhase(hitPhase);
     };
 
     renderer.domElement.addEventListener('pointerdown', onDown);
+    renderer.domElement.addEventListener('pointermove', onMove);
+    renderer.domElement.addEventListener('pointerleave', onLeave);
     renderer.domElement.addEventListener('pointerup', onUp);
 
     const resizeObserver = new ResizeObserver((entries) => {
@@ -484,17 +687,32 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
         p.sweepMesh.scale.y = p.currSweepH;
 
         const isActive = p.phase === activePhaseRef.current;
-        p.haloMesh.visible = isActive;
-        p.haloMesh.position.y = isActive ? 0.12 + Math.sin(elapsed * 3) * 0.015 : 0.11;
-        p.socketMesh.material = isActive ? activeSocketMat : socketMat;
+        const isHovered = p.phase === hoveredPhaseRef.current;
 
-        const emissiveBoost = isActive ? 0.26 : 0.02;
+        p.haloMesh.visible = isActive;
+        p.collarMesh.visible = isActive;
+        p.idleLabelSprite.visible = !isActive;
+        p.activeLabelSprite.visible = isActive;
+        p.calloutSprite.visible = isActive;
+
+        if (isActive) {
+          const haloPulse = 1.03 + Math.sin(elapsed * 2.8) * 0.02;
+          p.haloMesh.scale.set(haloPulse, haloPulse, 1);
+          p.haloMesh.position.y = 0.125 + Math.sin(elapsed * 2.8) * 0.015;
+          p.calloutSprite.position.y =
+            Math.max(p.currBullH, p.currBearH, p.currSweepH) + 0.36 + Math.sin(elapsed * 2.2) * 0.025;
+        }
+
+        p.trackRingMat.opacity = isActive ? 0.95 : isHovered ? 0.72 : 0.34;
+        p.socketMat.emissiveIntensity = isActive ? 0.34 : isHovered ? 0.12 : 0.02;
+
+        const emissiveBoost = isActive ? 0.28 : isHovered ? 0.1 : 0.02;
         p.bullMat.emissive.setHex(0x36b58a);
         p.bullMat.emissiveIntensity = emissiveBoost;
         p.bearMat.emissive.setHex(0xd66d72);
         p.bearMat.emissiveIntensity = emissiveBoost;
         p.sweepMat.emissive.setHex(0xc6a66a);
-        p.sweepMat.emissiveIntensity = isActive ? 0.32 : 0.04;
+        p.sweepMat.emissiveIntensity = isActive ? 0.32 : isHovered ? 0.12 : 0.04;
       }
 
       if (camTransRef.current.active) {
@@ -536,7 +754,11 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
       resizeObserver.disconnect();
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       renderer.domElement.removeEventListener('pointerdown', onDown);
+      renderer.domElement.removeEventListener('pointermove', onMove);
+      renderer.domElement.removeEventListener('pointerleave', onLeave);
       renderer.domElement.removeEventListener('pointerup', onUp);
       controls.removeEventListener('start', onControlStart);
       controls.dispose();
@@ -552,17 +774,18 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
   }, []);
 
   const selectedMetrics = byPhase.find((p) => p.phase === activePhase) ?? byPhase[0];
+  const activeStage = PHASE_STAGES.find((s) => s.phase === activePhase) ?? PHASE_STAGES[2];
 
   return (
     <section className="bg-[#192535] border border-[#253447] rounded-lg overflow-hidden">
-      {/* Header + Color Legend */}
+      {/* Header + Metric & Phase Legend */}
       <div className="px-5 py-4 border-b border-[#253447] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-display font-semibold text-[#D9DDE4]">
             3D Lunar Phase Comparison Observatory
           </h2>
           <p className="text-xs text-[#8D99AE] mt-0.5">
-            Side-by-side phase columns · Tap any pedestal or phase button below to highlight it against the Baseline Sweep rail
+            Color-keyed phase rings · Click any 3D pedestal or phase button below to focus and highlight its ring
           </p>
         </div>
 
@@ -582,11 +805,25 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
         </div>
       </div>
 
-      {/* Selected Phase Telemetry Strip (Outside Canvas — Never Overlaps 3D Labels) */}
+      {/* Selected Phase Telemetry Strip (Color-matched to active moon phase) */}
       {selectedMetrics && (
         <div className="bg-[#141D29] border-b border-[#253447] px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono tabular-nums">
-          <div className="font-sans font-semibold text-[#C6A66A]">
-            Selected: {selectedMetrics.phase} (n={selectedMetrics.observationCount})
+          <div className="flex items-center gap-2 font-sans font-semibold">
+            <span
+              className="inline-block w-2.5 h-2.5 rounded-xs shrink-0"
+              style={{ backgroundColor: activeStage.accentCss }}
+            />
+            <span style={{ color: activeStage.accentCss }}>
+              Selected: {selectedMetrics.phase}
+            </span>
+            <span className="text-[#4A596E]" aria-hidden="true">
+              ·
+            </span>
+            <span className="font-mono text-[#D9DDE4]">{activeStage.angleDeg}°</span>
+            <span className="text-[#4A596E]" aria-hidden="true">
+              ·
+            </span>
+            <span className="font-mono text-[#8D99AE]">n={selectedMetrics.observationCount}</span>
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[#8D99AE]">
             <span>
@@ -625,12 +862,23 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
         </div>
       )}
 
-      {/* Clean Unobstructed 3D Canvas */}
-      <div className="relative h-[270px] sm:h-[330px] w-full bg-[#10151D]">
-        <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+      {/* Clean Unobstructed 3D Canvas (with WebGL context fallback) */}
+      <div className="relative h-[270px] sm:h-[340px] w-full bg-[#10151D]">
+        {contextLost ? (
+          <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center space-y-2">
+            <div className="text-xs font-medium text-[#D9DDE4]">
+              3D WebGL viewport unavailable in this browser session
+            </div>
+            <div className="text-[11px] text-[#8D99AE]">
+              Use the phase buttons below to inspect telemetry for each lunar phase.
+            </div>
+          </div>
+        ) : (
+          <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+        )}
       </div>
 
-      {/* Clean Footer Controls (Outside Canvas — Zero Mobile Occlusion) */}
+      {/* Footer Ring Navigation & Camera Presets (Color-coded per moon phase) */}
       <div className="bg-[#141D29] border-t border-[#253447] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
         <div className="inline-flex rounded bg-[#10151D] border border-[#253447] p-0.5">
           {(
@@ -644,7 +892,7 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
               key={id}
               type="button"
               onClick={() => applyCamera(id)}
-              className={`px-2.5 py-1 rounded font-mono transition-colors ${
+              className={`px-2.5 py-1 rounded font-mono whitespace-nowrap shrink-0 transition-colors ${
                 preset === id
                   ? 'bg-[#C6A66A] text-[#10151D] font-semibold'
                   : 'text-[#8D99AE] hover:text-[#D9DDE4]'
@@ -656,28 +904,48 @@ export const LunarMetrics3D: React.FC<LunarMetrics3DProps> = ({ byPhase, baselin
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="inline-flex rounded bg-[#10151D] border border-[#253447] p-0.5">
-            {PHASE_STAGES.map((st) => (
-              <button
-                key={st.phase}
-                type="button"
-                onClick={() => focusPhase(st.phase)}
-                className={`px-2 py-1 rounded font-mono transition-colors ${
-                  activePhase === st.phase
-                    ? 'bg-[#192535] text-[#C6A66A] font-semibold'
-                    : 'text-[#8D99AE] hover:text-[#D9DDE4]'
-                }`}
-              >
-                {st.label}
-              </button>
-            ))}
+          <div className="inline-flex flex-wrap rounded bg-[#10151D] border border-[#253447] p-0.5 gap-0.5">
+            {PHASE_STAGES.map((st) => {
+              const isSelected = activePhase === st.phase;
+              return (
+                <button
+                  key={st.phase}
+                  type="button"
+                  onClick={() => focusPhase(st.phase)}
+                  aria-pressed={isSelected}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded font-mono whitespace-nowrap shrink-0 border transition-colors ${
+                    isSelected
+                      ? 'font-semibold'
+                      : 'border-transparent text-[#8D99AE] hover:text-[#D9DDE4]'
+                  }`}
+                  style={
+                    isSelected
+                      ? {
+                          color: st.accentCss,
+                          borderColor: st.accentCss,
+                          backgroundColor: st.glowBgCss,
+                        }
+                      : undefined
+                  }
+                >
+                  <span
+                    className="inline-block w-2 h-2 rounded-xs shrink-0"
+                    style={{ backgroundColor: st.accentCss }}
+                    aria-hidden="true"
+                  />
+                  <span>{st.label}</span>
+                  <span className="text-[10px] opacity-75">{st.angleDeg}°</span>
+                </button>
+              );
+            })}
           </div>
 
           <button
             type="button"
             onClick={() => applyCamera('compare')}
-            className="inline-flex items-center gap-1 rounded border border-[#253447] bg-[#10151D] px-2 py-1 font-mono text-[#8D99AE] hover:text-[#D9DDE4] hover:border-[#C6A66A]"
+            className="inline-flex items-center gap-1 rounded border border-[#253447] bg-[#10151D] px-2 py-1 font-mono text-[#8D99AE] hover:text-[#D9DDE4] hover:border-[#C6A66A] shrink-0"
             title="Reset camera angle"
+            aria-label="Reset camera angle"
           >
             <RotateCcw className="w-3 h-3" />
           </button>

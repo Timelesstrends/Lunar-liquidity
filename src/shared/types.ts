@@ -59,10 +59,10 @@ export interface IctParams {
 }
 
 export const DEFAULT_ICT_PARAMS: IctParams = {
-  swingLookback: 3,
+  swingLookback: 5,
   atrPeriod: 14,
-  displacementAtrMult: 1.4,
-  fvgMinAtrRatio: 0.2,
+  displacementAtrMult: 1.5,
+  fvgMinAtrRatio: 0.25,
   amdMaxAccumRangePct: 2.8,
   inSampleRatio: 0.7,
 };

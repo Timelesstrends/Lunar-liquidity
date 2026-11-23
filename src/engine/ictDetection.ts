@@ -37,23 +37,40 @@ export function computeATR(candles: Candle[], period: number): number[] {
   return atr;
 }
 
-export function detectSwings(candles: Candle[], lookback: number): SwingPoint[] {
-  const swings: SwingPoint[] = [];
-  if (candles.length < lookback * 2 + 1) return swings;
+export function detectSwings(
+  candles: Candle[],
+  lookback: number,
+  atr?: number[]
+): SwingPoint[] {
+  const rawSwings: SwingPoint[] = [];
+  if (candles.length < lookback * 2 + 1) return rawSwings;
 
   for (let i = lookback; i < candles.length - lookback; i++) {
     let isHigh = true;
     let isLow = true;
+    let localMinLow = candles[i].low;
+    let localMaxHigh = candles[i].high;
+
     for (let k = 1; k <= lookback; k++) {
-      if (candles[i].high <= candles[i - k].high || candles[i].high <= candles[i + k].high) {
+      const left = candles[i - k];
+      const right = candles[i + k];
+      if (candles[i].high <= left.high || candles[i].high < right.high) {
         isHigh = false;
       }
-      if (candles[i].low >= candles[i - k].low || candles[i].low >= candles[i + k].low) {
+      if (candles[i].low >= left.low || candles[i].low > right.low) {
         isLow = false;
       }
+      if (left.low < localMinLow) localMinLow = left.low;
+      if (right.low < localMinLow) localMinLow = right.low;
+      if (left.high > localMaxHigh) localMaxHigh = left.high;
+      if (right.high > localMaxHigh) localMaxHigh = right.high;
     }
-    if (isHigh) {
-      swings.push({
+
+    const curAtr = atr && atr[i] > 0 ? atr[i] : 0;
+    const minProminence = curAtr * 0.45;
+
+    if (isHigh && (minProminence === 0 || candles[i].high - localMinLow >= minProminence)) {
+      rawSwings.push({
         index: i,
         time: candles[i].time,
         price: candles[i].high,
@@ -61,8 +78,8 @@ export function detectSwings(candles: Candle[], lookback: number): SwingPoint[] 
         confirmedAtIndex: i + lookback,
       });
     }
-    if (isLow) {
-      swings.push({
+    if (isLow && (minProminence === 0 || localMaxHigh - candles[i].low >= minProminence)) {
+      rawSwings.push({
         index: i,
         time: candles[i].time,
         price: candles[i].low,
@@ -71,7 +88,21 @@ export function detectSwings(candles: Candle[], lookback: number): SwingPoint[] 
       });
     }
   }
-  return swings;
+
+  // Enforce alternating structural swings (consecutive same-type pivots retain only the more extreme peak/trough)
+  const alternating: SwingPoint[] = [];
+  for (const s of rawSwings) {
+    const prev = alternating[alternating.length - 1];
+    if (!prev || prev.type !== s.type) {
+      alternating.push(s);
+    } else if (s.type === 'high' && s.price > prev.price) {
+      alternating[alternating.length - 1] = s;
+    } else if (s.type === 'low' && s.price < prev.price) {
+      alternating[alternating.length - 1] = s;
+    }
+  }
+
+  return alternating;
 }
 
 function getUtcDayKey(unixSec: number): string {
@@ -144,7 +175,7 @@ export function analyzeMarketStructure(
   focusTime?: number
 ): MarketStructureAnalysis {
   const atr = computeATR(candles, params.atrPeriod);
-  const swings = detectSwings(candles, params.swingLookback);
+  const swings = detectSwings(candles, params.swingLookback, atr);
   const keyLevels = computeKeyLevels(candles, focusTime);
 
   const sweeps: LiquiditySweep[] = [];
@@ -156,14 +187,23 @@ export function analyzeMarketStructure(
     return { keyLevels, swings, sweeps, mssEvents, fvgs, amdSequences };
   }
 
+  let minBarStep = Infinity;
+  for (let k = 1; k < Math.min(candles.length, 15); k++) {
+    const dt = candles[k].time - candles[k - 1].time;
+    if (dt > 0 && dt < minBarStep) minBarStep = dt;
+  }
+  const includeDailyLevelsInSweeps = minBarStep < 43200;
+
   // Track rolling previous-day and previous-week highs/lows per candle
   let currentDayKey = getUtcDayKey(candles[0].time);
+  let prevDayKey = '';
   let curDayHigh = candles[0].high;
   let curDayLow = candles[0].low;
   let pdh: number | null = null;
   let pdl: number | null = null;
 
   let currentWeekKey = getUtcWeekKey(candles[0].time);
+  let prevWeekKey = '';
   let curWeekHigh = candles[0].high;
   let curWeekLow = candles[0].low;
   let pwh: number | null = null;
@@ -175,8 +215,19 @@ export function analyzeMarketStructure(
   let brokenHighIndex = -1;
   let brokenLowIndex = -1;
 
+  // One-shot liquidity consumption trackers so a level does not re-fire on every candle
+  const consumedSwingHighs = new Set<number>();
+  const consumedSwingLows = new Set<number>();
+  const consumedPdh = new Set<string>();
+  const consumedPdl = new Set<string>();
+  const consumedPwh = new Set<string>();
+  const consumedPwl = new Set<string>();
+  let lastHighSweepIdx = -10;
+  let lastLowSweepIdx = -10;
+
   for (let i = 0; i < candles.length; i++) {
     const c = candles[i];
+    const curAtr = atr[i] > 0 ? atr[i] : c.high - c.low || 1;
 
     // Advance confirmed swings up to i
     while (swingPtr < swings.length && swings[swingPtr].confirmedAtIndex <= i) {
@@ -189,6 +240,7 @@ export function analyzeMarketStructure(
     // Day/week transitions
     const dk = getUtcDayKey(c.time);
     if (dk !== currentDayKey) {
+      prevDayKey = currentDayKey;
       pdh = curDayHigh;
       pdl = curDayLow;
       currentDayKey = dk;
@@ -201,6 +253,7 @@ export function analyzeMarketStructure(
 
     const wk = getUtcWeekKey(c.time);
     if (wk !== currentWeekKey) {
+      prevWeekKey = currentWeekKey;
       pwh = curWeekHigh;
       pwl = curWeekLow;
       currentWeekKey = wk;
@@ -211,47 +264,79 @@ export function analyzeMarketStructure(
       curWeekLow = Math.min(curWeekLow, c.low);
     }
 
-    // 1. Liquidity Sweeps: wick pierces PDH/PDL/PWH/PWL or confirmed swing, closes back inside
-    const highTargets: { level: number; source: LiquiditySweep['levelSource'] }[] = [];
-    if (pwh !== null) highTargets.push({ level: pwh, source: 'PWH' });
-    if (pdh !== null) highTargets.push({ level: pdh, source: 'PDH' });
-    if (lastConfirmedHigh) highTargets.push({ level: lastConfirmedHigh.price, source: 'Swing High' });
-
-    for (const target of highTargets) {
-      if (c.high > target.level && c.close < target.level) {
-        sweeps.push({
-          time: c.time,
-          price: Number(c.high.toFixed(2)),
-          sweptLevel: Number(target.level.toFixed(2)),
-          levelSource: target.source,
-          direction: 'bearish_sweep',
-          confirmedClose: Number(c.close.toFixed(2)),
+    // 1. Liquidity Sweeps: wick pierces unconsumed PDH/PDL/PWH/PWL or structural swing by >= 5% ATR & closes back inside
+    const minPierce = curAtr * 0.05;
+    if (i - lastHighSweepIdx >= 2) {
+      const highTargets: { level: number; source: LiquiditySweep['levelSource']; key: string }[] = [];
+      if (pwh !== null && prevWeekKey && !consumedPwh.has(prevWeekKey)) {
+        highTargets.push({ level: pwh, source: 'PWH', key: `PWH:${prevWeekKey}` });
+      }
+      if (includeDailyLevelsInSweeps && pdh !== null && prevDayKey && !consumedPdh.has(prevDayKey)) {
+        highTargets.push({ level: pdh, source: 'PDH', key: `PDH:${prevDayKey}` });
+      }
+      if (lastConfirmedHigh && !consumedSwingHighs.has(lastConfirmedHigh.index)) {
+        highTargets.push({
+          level: lastConfirmedHigh.price,
+          source: 'Swing High',
+          key: `SH:${lastConfirmedHigh.index}`,
         });
-        break;
+      }
+
+      for (const target of highTargets) {
+        if (c.high >= target.level + minPierce && c.close < target.level) {
+          sweeps.push({
+            time: c.time,
+            price: Number(c.high.toFixed(2)),
+            sweptLevel: Number(target.level.toFixed(2)),
+            levelSource: target.source,
+            direction: 'bearish_sweep',
+            confirmedClose: Number(c.close.toFixed(2)),
+          });
+          if (target.source === 'PWH') consumedPwh.add(prevWeekKey);
+          else if (target.source === 'PDH') consumedPdh.add(prevDayKey);
+          else if (lastConfirmedHigh) consumedSwingHighs.add(lastConfirmedHigh.index);
+          lastHighSweepIdx = i;
+          break;
+        }
       }
     }
 
-    const lowTargets: { level: number; source: LiquiditySweep['levelSource'] }[] = [];
-    if (pwl !== null) lowTargets.push({ level: pwl, source: 'PWL' });
-    if (pdl !== null) lowTargets.push({ level: pdl, source: 'PDL' });
-    if (lastConfirmedLow) lowTargets.push({ level: lastConfirmedLow.price, source: 'Swing Low' });
-
-    for (const target of lowTargets) {
-      if (c.low < target.level && c.close > target.level) {
-        sweeps.push({
-          time: c.time,
-          price: Number(c.low.toFixed(2)),
-          sweptLevel: Number(target.level.toFixed(2)),
-          levelSource: target.source,
-          direction: 'bullish_sweep',
-          confirmedClose: Number(c.close.toFixed(2)),
+    if (i - lastLowSweepIdx >= 2) {
+      const lowTargets: { level: number; source: LiquiditySweep['levelSource']; key: string }[] = [];
+      if (pwl !== null && prevWeekKey && !consumedPwl.has(prevWeekKey)) {
+        lowTargets.push({ level: pwl, source: 'PWL', key: `PWL:${prevWeekKey}` });
+      }
+      if (includeDailyLevelsInSweeps && pdl !== null && prevDayKey && !consumedPdl.has(prevDayKey)) {
+        lowTargets.push({ level: pdl, source: 'PDL', key: `PDL:${prevDayKey}` });
+      }
+      if (lastConfirmedLow && !consumedSwingLows.has(lastConfirmedLow.index)) {
+        lowTargets.push({
+          level: lastConfirmedLow.price,
+          source: 'Swing Low',
+          key: `SL:${lastConfirmedLow.index}`,
         });
-        break;
+      }
+
+      for (const target of lowTargets) {
+        if (c.low <= target.level - minPierce && c.close > target.level) {
+          sweeps.push({
+            time: c.time,
+            price: Number(c.low.toFixed(2)),
+            sweptLevel: Number(target.level.toFixed(2)),
+            levelSource: target.source,
+            direction: 'bullish_sweep',
+            confirmedClose: Number(c.close.toFixed(2)),
+          });
+          if (target.source === 'PWL') consumedPwl.add(prevWeekKey);
+          else if (target.source === 'PDL') consumedPdl.add(prevDayKey);
+          else if (lastConfirmedLow) consumedSwingLows.add(lastConfirmedLow.index);
+          lastLowSweepIdx = i;
+          break;
+        }
       }
     }
 
     // 2. Market Structure Shift (MSS) & Displacement
-    const curAtr = atr[i] > 0 ? atr[i] : c.high - c.low || 1;
     const body = Math.abs(c.close - c.open);
     const dispRatio = Number((body / curAtr).toFixed(2));
     const hasDisplacement = dispRatio >= params.displacementAtrMult;
@@ -262,6 +347,7 @@ export function analyzeMarketStructure(
       c.close > lastConfirmedHigh.price
     ) {
       brokenHighIndex = lastConfirmedHigh.index;
+      consumedSwingHighs.add(lastConfirmedHigh.index);
       mssEvents.push({
         time: c.time,
         price: Number(c.close.toFixed(2)),
@@ -278,6 +364,7 @@ export function analyzeMarketStructure(
       c.close < lastConfirmedLow.price
     ) {
       brokenLowIndex = lastConfirmedLow.index;
+      consumedSwingLows.add(lastConfirmedLow.index);
       mssEvents.push({
         time: c.time,
         price: Number(c.close.toFixed(2)),

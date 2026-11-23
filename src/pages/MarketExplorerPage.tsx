@@ -48,10 +48,11 @@ export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
   const [layers, setLayers] = useState<ChartLayerToggles>({
     lunarMarkers: true,
     keyLevels: true,
+    swings: true,
     sweeps: true,
-    mss: true,
+    mss: false,
     fvgs: true,
-    amd: true,
+    amd: false,
   });
 
   const [selectedEvent, setSelectedEvent] = useState<LunarEvent | null>(null);
@@ -227,6 +228,7 @@ export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
               [
                 ['lunarMarkers', 'Lunar'],
                 ['keyLevels', 'PDH/PDL/PWH/PWL'],
+                ['swings', 'Swings (H/L)'],
                 ['sweeps', 'Sweeps'],
                 ['mss', 'MSS + Disp'],
                 ['fvgs', 'FVG'],
@@ -386,6 +388,8 @@ export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
               <div className="space-y-2 text-xs pt-2 border-t border-[#253447]">
                 <div className="font-medium text-[#D9DDE4]">Detected Events in View</div>
                 <div className="grid grid-cols-2 gap-y-1.5 font-mono tabular-nums text-[#8D99AE]">
+                  <span>Structural Swings:</span>
+                  <span className="text-right text-[#D9DDE4]">{structure.swings.length}</span>
                   <span>Liquidity Sweeps:</span>
                   <span className="text-right text-[#D9DDE4]">{structure.sweeps.length}</span>
                   <span>MSS + Displacement:</span>
