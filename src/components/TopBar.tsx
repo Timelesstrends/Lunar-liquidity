@@ -21,6 +21,7 @@ interface TopBarProps {
   onSignIn: () => void;
   onSignOut: () => void;
   onOpenMobileMenu: () => void;
+  alertsControl?: React.ReactNode;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -31,6 +32,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onSignIn,
   onSignOut,
   onOpenMobileMenu,
+  alertsControl,
 }) => {
   return (
     <header className="h-14 shrink-0 bg-[#10151D] border-b border-[#253447] px-4 lg:px-6 flex items-center justify-between gap-4">
@@ -57,6 +59,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       <div className="flex items-center gap-3 shrink-0">
+        {alertsControl}
         {user ? (
           <div className="flex items-center gap-3">
             <span className="hidden md:inline text-xs text-[#8D99AE] max-w-[180px] truncate">

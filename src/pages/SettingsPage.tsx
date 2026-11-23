@@ -1,27 +1,70 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
-import { RotateCcw, Save } from 'lucide-react';
+import { BellRing, RotateCcw, Save } from 'lucide-react';
+import type { BrowserNotificationPermission } from '../services/notificationService.ts';
 import {
   DEFAULT_ICT_PARAMS,
+  DEFAULT_LUNAR_ALERT_CONFIG,
+  type LeadTimeHours,
+  type LunarAlertConfig,
+  type LunarPhaseName,
   type TimezoneOption,
   type UserSettings,
   type WindowHours,
 } from '../shared/types.ts';
 
+const ALL_PHASES: LunarPhaseName[] = [
+  'New Moon',
+  'First Quarter',
+  'Full Moon',
+  'Last Quarter',
+];
+
+const LEAD_TIME_OPTIONS: LeadTimeHours[] = [1, 6, 12, 24, 48, 72];
+
 interface SettingsPageProps {
   settings: UserSettings;
   onUpdateSettings: (next: UserSettings) => Promise<void>;
+  alertConfig: LunarAlertConfig;
+  onUpdateAlertConfig: (next: LunarAlertConfig) => Promise<void> | void;
+  browserPermission: BrowserNotificationPermission;
+  onRequestBrowserPermission: () => Promise<void>;
+  onTriggerTestAlert: () => void;
   user: User | null;
 }
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
   settings,
   onUpdateSettings,
+  alertConfig,
+  onUpdateAlertConfig,
+  browserPermission,
+  onRequestBrowserPermission,
+  onTriggerTestAlert,
   user,
 }) => {
   const [draft, setDraft] = useState<UserSettings>(settings);
+  const [alertDraft, setAlertDraft] = useState<LunarAlertConfig>(alertConfig);
   const [saving, setSaving] = useState<boolean>(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDraft(settings);
+  }, [settings]);
+
+  useEffect(() => {
+    setAlertDraft(alertConfig);
+  }, [alertConfig]);
+
+  const toggleAlertPhase = (phase: LunarPhaseName) => {
+    setAlertDraft((prev) => {
+      const exists = prev.phases.includes(phase);
+      return {
+        ...prev,
+        phases: exists ? prev.phases.filter((p) => p !== phase) : [...prev.phases, phase],
+      };
+    });
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,10 +72,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     setStatusMsg(null);
     try {
       await onUpdateSettings(draft);
+      await onUpdateAlertConfig(alertDraft);
       setStatusMsg(
         user
-          ? 'Settings saved to your research profile and applied.'
-          : 'Settings applied to current session. Sign in to persist across devices.'
+          ? 'Settings & alert rules saved to your research profile and applied.'
+          : 'Settings & alert rules applied to current session. Sign in to persist across devices.'
       );
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'Failed to save settings.');
@@ -47,6 +91,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       defaultWindowHours: 48,
       ictParams: { ...DEFAULT_ICT_PARAMS },
     });
+    setAlertDraft({ ...DEFAULT_LUNAR_ALERT_CONFIG });
   };
 
   return (
@@ -94,6 +139,129 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <option value={48}>±48 Hours</option>
               <option value={72}>±72 Hours</option>
             </select>
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-[#192535] border border-[#253447] rounded-lg p-6 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-display font-semibold text-[#D9DDE4]">
+              Approaching Lunar Phase Notifications
+            </h2>
+            <p className="text-xs text-[#8D99AE] mt-0.5">
+              Monitor upcoming astronomical quarters against your system clock and receive alerts before syzygy.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAlertDraft((a) => ({ ...a, enabled: !a.enabled }))}
+            className={`px-3 py-1.5 text-xs font-semibold rounded-md border transition-colors ${
+              alertDraft.enabled
+                ? 'bg-[#36B58A]/15 border-[#36B58A]/50 text-[#36B58A]'
+                : 'bg-[#10151D] border-[#253447] text-[#8D99AE]'
+            }`}
+          >
+            {alertDraft.enabled ? 'Alerts Enabled' : 'Alerts Paused'}
+          </button>
+        </div>
+
+        <div className="space-y-2">
+          <label className="block text-xs text-[#8D99AE]">Monitored Lunar Phases</label>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {ALL_PHASES.map((phase) => {
+              const selected = alertDraft.phases.includes(phase);
+              return (
+                <button
+                  key={phase}
+                  type="button"
+                  onClick={() => toggleAlertPhase(phase)}
+                  className={`px-3 py-2 text-xs rounded-md border transition-colors ${
+                    selected
+                      ? 'bg-[#C6A66A]/15 border-[#C6A66A]/60 text-[#D9DDE4] font-medium'
+                      : 'bg-[#10151D] border-[#253447] text-[#8D99AE] hover:text-[#D9DDE4]'
+                  }`}
+                >
+                  {phase}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div className="space-y-1.5">
+            <label className="block text-[#8D99AE]">Lead Time Threshold</label>
+            <select
+              value={alertDraft.leadTimeHours}
+              onChange={(e) =>
+                setAlertDraft((a) => ({
+                  ...a,
+                  leadTimeHours: Number(e.target.value) as LeadTimeHours,
+                }))
+              }
+              className="w-full bg-[#10151D] border border-[#253447] rounded-md px-3 py-2 font-mono tabular-nums text-[#D9DDE4] focus:outline-none focus:border-[#C6A66A]"
+            >
+              {LEAD_TIME_OPTIONS.map((hrs) => (
+                <option key={hrs} value={hrs}>
+                  {hrs} {hrs === 1 ? 'Hour' : 'Hours'} before exact phase
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-[#8D99AE]">Delivery Channels</label>
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                disabled={browserPermission === 'unsupported'}
+                onClick={async () => {
+                  if (!alertDraft.browserNotifications && browserPermission === 'default') {
+                    await onRequestBrowserPermission();
+                  }
+                  setAlertDraft((a) => ({
+                    ...a,
+                    browserNotifications: !a.browserNotifications,
+                  }));
+                }}
+                className={`px-3 py-2 rounded-md border text-xs transition-colors ${
+                  alertDraft.browserNotifications && browserPermission === 'granted'
+                    ? 'bg-[#36B58A]/15 border-[#36B58A]/50 text-[#36B58A]'
+                    : 'bg-[#10151D] border-[#253447] text-[#8D99AE] hover:text-[#D9DDE4]'
+                } disabled:opacity-50`}
+              >
+                Desktop Push:{' '}
+                {browserPermission === 'denied'
+                  ? 'Blocked'
+                  : browserPermission === 'unsupported'
+                    ? 'N/A'
+                    : alertDraft.browserNotifications
+                      ? 'On'
+                      : 'Off'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAlertDraft((a) => ({ ...a, soundEnabled: !a.soundEnabled }))}
+                className={`px-3 py-2 rounded-md border text-xs transition-colors ${
+                  alertDraft.soundEnabled
+                    ? 'bg-[#C6A66A]/15 border-[#C6A66A]/50 text-[#C6A66A]'
+                    : 'bg-[#10151D] border-[#253447] text-[#8D99AE] hover:text-[#D9DDE4]'
+                }`}
+              >
+                Chime: {alertDraft.soundEnabled ? 'On' : 'Off'}
+              </button>
+
+              <button
+                type="button"
+                onClick={onTriggerTestAlert}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-[#253447] bg-[#10151D] text-xs text-[#D9DDE4] hover:border-[#C6A66A]/60"
+              >
+                <BellRing className="w-3.5 h-3.5 text-[#C6A66A]" />
+                Test Alert
+              </button>
+            </div>
           </div>
         </div>
       </section>

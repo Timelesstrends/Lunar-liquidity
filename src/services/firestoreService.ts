@@ -13,14 +13,17 @@ import {
   type Timestamp,
 } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase.ts';
-import type {
-  BacktestResult,
-  DataSourceMetadata,
-  EventObservationNote,
-  LunarPhaseName,
-  SavedResearchRun,
-  Timeframe,
-  UserSettings,
+import {
+  DEFAULT_LUNAR_ALERT_CONFIG,
+  type BacktestResult,
+  type DataSourceMetadata,
+  type EventObservationNote,
+  type LeadTimeHours,
+  type LunarAlertConfig,
+  type LunarPhaseName,
+  type SavedResearchRun,
+  type Timeframe,
+  type UserSettings,
 } from '../shared/types.ts';
 
 export enum OperationType {
@@ -137,6 +140,102 @@ export async function saveUserPreferences(userId: string, settings: UserSettings
       });
     } else {
       await setDoc(ref, payload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+const VALID_PHASES: LunarPhaseName[] = ['New Moon', 'First Quarter', 'Full Moon', 'Last Quarter'];
+const VALID_LEAD_HOURS: LeadTimeHours[] = [1, 6, 12, 24, 48, 72];
+
+export function sanitizeLunarAlertConfig(raw: Partial<LunarAlertConfig>): LunarAlertConfig {
+  const phases = Array.isArray(raw.phases)
+    ? Array.from(new Set(raw.phases.filter((p): p is LunarPhaseName => VALID_PHASES.includes(p))))
+        .slice(0, 4)
+    : DEFAULT_LUNAR_ALERT_CONFIG.phases;
+
+  const leadTimeHours = VALID_LEAD_HOURS.includes(raw.leadTimeHours as LeadTimeHours)
+    ? (raw.leadTimeHours as LeadTimeHours)
+    : DEFAULT_LUNAR_ALERT_CONFIG.leadTimeHours;
+
+  const dismissedEventIds = Array.isArray(raw.dismissedEventIds)
+    ? Array.from(
+        new Set(
+          raw.dismissedEventIds
+            .filter((id): id is string => typeof id === 'string')
+            .map((id) => id.trim().slice(0, 80))
+            .filter((id) => id.length >= 1)
+        )
+      ).slice(-50)
+    : [];
+
+  return {
+    enabled: typeof raw.enabled === 'boolean' ? raw.enabled : DEFAULT_LUNAR_ALERT_CONFIG.enabled,
+    phases,
+    leadTimeHours,
+    browserNotifications:
+      typeof raw.browserNotifications === 'boolean'
+        ? raw.browserNotifications
+        : DEFAULT_LUNAR_ALERT_CONFIG.browserNotifications,
+    soundEnabled:
+      typeof raw.soundEnabled === 'boolean'
+        ? raw.soundEnabled
+        : DEFAULT_LUNAR_ALERT_CONFIG.soundEnabled,
+    dismissedEventIds,
+  };
+}
+
+export async function loadLunarAlertConfig(userId: string): Promise<LunarAlertConfig | null> {
+  const path = `users/${userId}/alertConfigs/default`;
+  try {
+    const snap = await getDoc(doc(db, 'users', userId, 'alertConfigs', 'default'));
+    if (!snap.exists()) return null;
+    const d = snap.data();
+    return sanitizeLunarAlertConfig({
+      enabled: d.enabled,
+      phases: d.phases,
+      leadTimeHours: d.leadTimeHours,
+      browserNotifications: d.browserNotifications,
+      soundEnabled: d.soundEnabled,
+      dismissedEventIds: d.dismissedEventIds,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function saveLunarAlertConfig(
+  userId: string,
+  config: LunarAlertConfig
+): Promise<void> {
+  const path = `users/${userId}/alertConfigs/default`;
+  const ref = doc(db, 'users', userId, 'alertConfigs', 'default');
+  const clean = sanitizeLunarAlertConfig(config);
+
+  try {
+    const existing = await getDoc(ref);
+    if (existing.exists()) {
+      await updateDoc(ref, {
+        enabled: clean.enabled,
+        phases: clean.phases,
+        leadTimeHours: clean.leadTimeHours,
+        browserNotifications: clean.browserNotifications,
+        soundEnabled: clean.soundEnabled,
+        dismissedEventIds: clean.dismissedEventIds,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        userId,
+        enabled: clean.enabled,
+        phases: clean.phases,
+        leadTimeHours: clean.leadTimeHours,
+        browserNotifications: clean.browserNotifications,
+        soundEnabled: clean.soundEnabled,
+        dismissedEventIds: clean.dismissedEventIds,
+        updatedAt: serverTimestamp(),
+      });
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);

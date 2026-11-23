@@ -83,12 +83,32 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "sourceName", "provider", "timeframe", "candleCount", "missingCount", "duplicateCount", "startDate", "endDate", "status", "createdAt"]
+    },
+    "LunarAlertConfig": {
+      "title": "LunarAlertConfig",
+      "description": "User-configured approaching lunar phase alert rules and dismissed event tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "enabled": { "type": "boolean" },
+        "phases": { "type": "array" },
+        "leadTimeHours": { "type": "number" },
+        "browserNotifications": { "type": "boolean" },
+        "soundEnabled": { "type": "boolean" },
+        "dismissedEventIds": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "enabled", "phases", "leadTimeHours", "browserNotifications", "soundEnabled", "dismissedEventIds", "updatedAt"]
     }
   },
   "firestore": {
     "/users/{userId}/preferences/{prefId}": {
       "schema": { "$ref": "#/entities/UserPreferences" },
       "description": "User timezone and backtest algorithm defaults."
+    },
+    "/users/{userId}/alertConfigs/{configId}": {
+      "schema": { "$ref": "#/entities/LunarAlertConfig" },
+      "description": "Approaching lunar phase notification preferences and dismissed event IDs."
     },
     "/users/{userId}/researchRuns/{runId}": {
       "schema": { "$ref": "#/entities/ResearchRun" },

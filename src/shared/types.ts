@@ -4,6 +4,8 @@ export type Timeframe = 'D1' | 'H4' | 'H1' | 'M15';
 
 export type WindowHours = 24 | 48 | 72;
 
+export type LeadTimeHours = 1 | 6 | 12 | 24 | 48 | 72;
+
 export type TimezoneOption =
   | 'Africa/Johannesburg'
   | 'UTC'
@@ -282,6 +284,33 @@ export interface UserSettings {
   timezone: TimezoneOption;
   defaultWindowHours: WindowHours;
   ictParams: IctParams;
+}
+
+export interface LunarAlertConfig {
+  enabled: boolean;
+  phases: LunarPhaseName[];
+  leadTimeHours: LeadTimeHours;
+  browserNotifications: boolean;
+  soundEnabled: boolean;
+  dismissedEventIds: string[];
+}
+
+export const DEFAULT_LUNAR_ALERT_CONFIG: LunarAlertConfig = {
+  enabled: true,
+  phases: ['Full Moon', 'New Moon'],
+  leadTimeHours: 24,
+  browserNotifications: false,
+  soundEnabled: false,
+  dismissedEventIds: [],
+};
+
+export interface TriggeredLunarAlert {
+  event: LunarEvent;
+  secondsRemaining: number;
+  leadTimeHours: LeadTimeHours;
+  severity: 'imminent' | 'approaching';
+  dismissed: boolean;
+  isTest?: boolean;
 }
 
 export interface SavedResearchRun {

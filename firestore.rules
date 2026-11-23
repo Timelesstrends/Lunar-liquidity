@@ -51,6 +51,27 @@ service cloud.firestore {
       data.updatedAt is timestamp && data.updatedAt == request.time;
     }
 
+    function isValidAlertConfig(data, userId) {
+      return data.keys().hasAll([
+        'userId', 'enabled', 'phases', 'leadTimeHours',
+        'browserNotifications', 'soundEnabled', 'dismissedEventIds', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'enabled', 'phases', 'leadTimeHours',
+        'browserNotifications', 'soundEnabled', 'dismissedEventIds', 'updatedAt'
+      ]) &&
+      data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+      data.enabled is bool &&
+      data.phases is list && data.phases.size() <= 4 &&
+      (data.phases.size() == 0 || (data.phases[0] is string && data.phases.hasOnly(['New Moon', 'First Quarter', 'Full Moon', 'Last Quarter']))) &&
+      data.leadTimeHours is number && data.leadTimeHours in [1, 6, 12, 24, 48, 72] &&
+      data.browserNotifications is bool &&
+      data.soundEnabled is bool &&
+      data.dismissedEventIds is list && data.dismissedEventIds.size() <= 50 &&
+      (data.dismissedEventIds.size() == 0 || (data.dismissedEventIds[0] is string && data.dismissedEventIds[0].size() >= 1 && data.dismissedEventIds[0].size() <= 80)) &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
     function isValidResearchRun(data, userId) {
       return data.keys().hasAll([
         'userId', 'title', 'instrument', 'timeframe', 'windowHours', 'phases', 'sampleScope',
@@ -144,6 +165,19 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly([
           'timezone', 'defaultWindowHours', 'swingLookback', 'atrPeriod',
           'displacementAtrMult', 'fvgMinAtrRatio', 'amdMaxAccumRangePct', 'inSampleRatio', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /users/{userId}/alertConfigs/{configId} {
+      allow get: if isValidId(userId) && isValidId(configId) && isOwner(userId);
+      allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(userId) && isValidId(configId) && configId == 'default' && isVerifiedUser() && isOwner(userId) && isValidAlertConfig(incoming(), userId);
+      allow update: if isValidId(userId) && isValidId(configId) && configId == 'default' && isVerifiedUser() && isOwner(userId) && isValidAlertConfig(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'enabled', 'phases', 'leadTimeHours',
+          'browserNotifications', 'soundEnabled', 'dismissedEventIds', 'updatedAt'
         ]);
       allow delete: if false;
     }

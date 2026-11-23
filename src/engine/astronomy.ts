@@ -1,5 +1,13 @@
 import { Body, Illumination, MoonPhase, NextMoonQuarter, SearchMoonQuarter } from 'astronomy-engine';
-import type { LunarEvent, LunarPhaseName, LunarSnapshot, TimezoneOption } from '../shared/types.ts';
+import type {
+  LeadTimeHours,
+  LunarAlertConfig,
+  LunarEvent,
+  LunarPhaseName,
+  LunarSnapshot,
+  TimezoneOption,
+  TriggeredLunarAlert,
+} from '../shared/types.ts';
 
 const QUARTER_NAMES: LunarPhaseName[] = [
   'New Moon',
@@ -149,4 +157,96 @@ export function formatCountdown(totalSeconds: number): string {
     return `${days}d ${String(hours).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m`;
   }
   return `${String(hours).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+}
+
+export interface LunarAlertEvaluation {
+  snapshot: LunarSnapshot;
+  alerts: TriggeredLunarAlert[];
+  nextMonitoredEvent: LunarEvent | null;
+  nextMonitoredSeconds: number | null;
+}
+
+/**
+ * Evaluates approaching lunar phase alerts directly against a caller-provided system timestamp (`nowMs`).
+ * Checks all upcoming major quarters within `config.leadTimeHours` hours.
+ */
+export function evaluateApproachingLunarAlerts(
+  nowMs: number,
+  config: LunarAlertConfig
+): LunarAlertEvaluation {
+  const now = new Date(nowMs);
+  const snapshot = getCurrentLunarSnapshot(now);
+  const nowUnix = Math.floor(nowMs / 1000);
+
+  if (config.phases.length === 0) {
+    return {
+      snapshot,
+      alerts: [],
+      nextMonitoredEvent: null,
+      nextMonitoredSeconds: null,
+    };
+  }
+
+  const monitored = snapshot.upcomingFour
+    .filter((ev) => config.phases.includes(ev.phase))
+    .sort((a, b) => a.timestamp - b.timestamp);
+
+  const nextMonitoredEvent = monitored[0] ?? null;
+  const nextMonitoredSeconds = nextMonitoredEvent
+    ? Math.max(0, nextMonitoredEvent.timestamp - nowUnix)
+    : null;
+
+  if (!config.enabled) {
+    return {
+      snapshot,
+      alerts: [],
+      nextMonitoredEvent,
+      nextMonitoredSeconds,
+    };
+  }
+
+  const thresholdSeconds = config.leadTimeHours * 3600;
+  const alerts: TriggeredLunarAlert[] = [];
+
+  for (const ev of monitored) {
+    const secondsRemaining = ev.timestamp - nowUnix;
+    if (secondsRemaining >= 0 && secondsRemaining <= thresholdSeconds) {
+      alerts.push({
+        event: ev,
+        secondsRemaining,
+        leadTimeHours: config.leadTimeHours,
+        severity: secondsRemaining <= 6 * 3600 ? 'imminent' : 'approaching',
+        dismissed: config.dismissedEventIds.includes(ev.id),
+      });
+    }
+  }
+
+  return {
+    snapshot,
+    alerts,
+    nextMonitoredEvent,
+    nextMonitoredSeconds,
+  };
+}
+
+export function createTestLunarAlert(
+  nowMs: number,
+  preferredPhase: LunarPhaseName = 'Full Moon',
+  leadTimeHours: LeadTimeHours = 24
+): TriggeredLunarAlert {
+  const snapshot = getCurrentLunarSnapshot(new Date(nowMs));
+  const match =
+    snapshot.upcomingFour.find((ev) => ev.phase === preferredPhase) ?? snapshot.nextEvent;
+  const simSeconds = Math.min(Math.max(1800, Math.floor((leadTimeHours * 3600) / 3)), 4 * 3600);
+  return {
+    event: {
+      ...match,
+      id: `test-${match.id}-${Math.floor(nowMs / 1000)}`,
+    },
+    secondsRemaining: simSeconds,
+    leadTimeHours,
+    severity: simSeconds <= 6 * 3600 ? 'imminent' : 'approaching',
+    dismissed: false,
+    isTest: true,
+  };
 }
